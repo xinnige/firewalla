@@ -4482,6 +4482,9 @@ class netBot extends ControllerBot {
 
                 const result = await fwapc.apiCall(value.method || "GET", value.path, value.body);
                 if (result.code == 200) {
+                  // a captive SSID added on a box with none is picked up now, not at the next idle check
+                  if ((value.method || "GET").toUpperCase() !== "GET")
+                    sem.sendEventToFireMain({ type: 'FwapcConfigChanged', suppressEventLogging: true });
                   txResponse = this.simpleTxData(msg, result.body, null, cloudOptions);
                 } else {
                   const errmsg = result.body && typeof result.body === 'object' ? JSON.stringify(result.body) : result.body ||  result.code;

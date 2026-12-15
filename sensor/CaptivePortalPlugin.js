@@ -33,6 +33,7 @@ const { spawn, spawnSync } = require('child_process');
 const execAsync = require('child-process-promise').exec;
 const Sensor = require('./Sensor.js').Sensor;
 const sclient = require('../util/redis_manager.js').getSubscriptionClient();
+const sem = require('./SensorEventManager.js').getInstance();
 const { Rule } = require('../net2/Iptables.js');
 const iptc = require('../control/IptablesControl.js');
 const Config = require('../net2/config.js');
@@ -54,6 +55,8 @@ const NAT_CHAIN = 'FW_PREROUTING_CAPTIVE';
 const FWD_CHAIN = 'FW_FORWARD_CAPTIVE';
 const PORT = 8890;
 const CHECK_SECS = 10;
+// no captive SSID, as on a box without APs: fwapc is asked this seldom, and at once when the App changes it
+const IDLE_SECS = 300;
 const RESTART_SECS = 10;
 // a server that misses this many checks in a row is restarted
 const HEALTH_FAILS = 3;
@@ -97,8 +100,11 @@ class CaptivePortalPlugin extends Sensor {
       if (channel === STA_UPDATE) this.onStation(message);
       if (channel === RADIUS_AUTH) this.onRadiusAuth(message);
     });
+    sem.on('FwapcConfigChanged', () => this.sync());
     this.sync();
-    setInterval(() => this.sync(), CHECK_SECS * 1000);
+    setInterval(() => {
+      if (this.wanted || Date.now() - this.checkedAt >= IDLE_SECS * 1000) this.sync();
+    }, CHECK_SECS * 1000);
   }
 
   async onConfigChange() {
@@ -207,6 +213,7 @@ class CaptivePortalPlugin extends Sensor {
   }
 
   async check() {
+    this.checkedAt = Date.now();
     const config = await fwapc.apiCall('GET', '/config/active');
     if (config.code !== 200 || !config.body) return;
     const profiles = config.body.profile || {};
