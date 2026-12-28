@@ -25,6 +25,7 @@ const log = require('../net2/logger.js')(__filename);
 const asyncNative = require('../util/asyncNative.js');
 
 const ControllerBot = require('../lib/ControllerBot.js');
+const ActionOp = require('../lib/ActionOp.js');
 
 const sem = require('../sensor/SensorEventManager.js').getInstance();
 
@@ -4431,6 +4432,9 @@ class netBot extends ControllerBot {
 
     if (rawmsg.mtype === "msg" && rawmsg.message.type === 'jsondata') {
       let msg = rawmsg.message.obj;
+      // first thing, so every reply below (refusals included), the handler, the MSP queue and the trace log
+      // see it; each batch child comes through here too
+      if (msg && msg.data) msg.data = ActionOp.normalize(msg.data);
       try {
         const appInfo = _.get(rawmsg, ['message', 'appInfo'])
         const { eid, version } = appInfo

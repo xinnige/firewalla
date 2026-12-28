@@ -161,8 +161,9 @@ class ActionPlugin extends Sensor {
     this.grouper = new ActionGrouper();
     try {
       const since = Date.now() / 1000 - this.grouper.lookbackSec();
-      const rows = await rclient.zrangebyscoreAsync(key, since, '+inf', 'LIMIT', 0, 5000);
-      this.grouper.load(rows.map(r => this.stringToJSON(r)).filter(Boolean));
+      // the newest rows, so a cut drops the oldest ones: an end is never lost while its begin is kept
+      const rows = await rclient.zrevrangebyscoreAsync(key, '+inf', since, 'LIMIT', 0, 5000);
+      this.grouper.load(rows.reverse().map(r => this.stringToJSON(r)).filter(Boolean));
     } catch (err) {
       log.warn('Failed to load recent actions for grouping', err.message);
     }
